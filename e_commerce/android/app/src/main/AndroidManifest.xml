@@ -1,8 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sesi 12: Wajib agar build rilis (APK/AAB) boleh mengakses REST API & Firebase -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Sesi 12: Nama resmi di Home Screen & Play Store, ikon hasil flutter_launcher_icons -->
     <application
-        android:label="e_commerce"
+        android:label="KicksStore"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/launcher_icon">
         <activity
             android:name=".MainActivity"
             android:exported="true"
