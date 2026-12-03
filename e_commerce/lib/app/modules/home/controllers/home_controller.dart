@@ -18,6 +18,26 @@ class HomeController extends GetxController {
   final selectedCategory = 'Semua'.obs;
   final favoriteIds = <String>{}.obs;
 
+  // Sesi 11: Pencarian real-time dengan debounce
+  late final TextEditingController searchController;
+  final searchInput = ''.obs; // berubah setiap ketikan
+  final searchKeyword = ''.obs; // baru berubah setelah jeda 300ms, dipakai untuk menyaring
+  Worker? _searchWorker;
+
+  // Sesi 11: Opsi urutan di modal Filter & Sortir
+  static const sortOptions = {
+    'default': 'Paling Relevan',
+    'price_asc': 'Harga Terendah',
+    'price_desc': 'Harga Tertinggi',
+    'rating': 'Rating Tertinggi',
+  };
+  final sortBy = 'default'.obs;
+
+  // Sesi 11: Pilihan ukuran cepat dari tombol (+) di kartu produk
+  static const availableSizes = ['39', '40', '41', '42', '43', '44'];
+  final quickSize = '42'.obs;
+  final quickQuantity = 1.obs;
+
   static const _catalog = <Map<String, dynamic>>[
     {
       'id': 'shoe-01',
@@ -90,6 +110,13 @@ class HomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    searchController = TextEditingController();
+    // Filter baru dijalankan 300ms setelah pengguna berhenti mengetik, bukan tiap huruf
+    _searchWorker = debounce<String>(
+      searchInput,
+      (value) => searchKeyword.value = value.trim().toLowerCase(),
+      time: const Duration(milliseconds: 300),
+    );
     // Sesi 07: Sinkronisasi data favorit dari database offline Hive CE
     favoriteIds.assignAll(_productRepository.getWishlist().map((e) => e.id));
     // Isi awal dengan data lokal agar UI langsung tampil cepat
@@ -154,13 +181,59 @@ class HomeController extends GetxController {
 
   int get cartCount => cartController.totalItemCount;
 
+  /// Gabungan filter kategori + kata kunci, lalu diurutkan sesuai pilihan sortir.
   List<ProductModel> get filteredProducts {
     final category = selectedCategory.value;
-    if (category == 'Semua') return products;
-    return products.where((product) => product.category == category).toList();
+    final keyword = searchKeyword.value;
+    final result = products.where((product) {
+      final matchCategory = category == 'Semua' || product.category == category;
+      final matchKeyword =
+          keyword.isEmpty ||
+          product.name.toLowerCase().contains(keyword) ||
+          product.category.toLowerCase().contains(keyword);
+      return matchCategory && matchKeyword;
+    }).toList();
+
+    switch (sortBy.value) {
+      case 'price_asc':
+        result.sort((a, b) => a.price.compareTo(b.price));
+      case 'price_desc':
+        result.sort((a, b) => b.price.compareTo(a.price));
+      case 'rating':
+        result.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+    return result;
   }
 
+  bool get hasActiveFilter =>
+      searchKeyword.value.isNotEmpty ||
+      selectedCategory.value != 'Semua' ||
+      sortBy.value != 'default';
+
   void changeCategory(String category) => selectedCategory.value = category;
+
+  void onSearchChanged(String value) => searchInput.value = value;
+
+  void clearSearch() {
+    searchController.clear();
+    searchInput.value = '';
+    searchKeyword.value = ''; // tombol X langsung reset tanpa menunggu debounce
+  }
+
+  void changeSort(String option) => sortBy.value = option;
+
+  void resetFilters() {
+    clearSearch();
+    selectedCategory.value = 'Semua';
+    sortBy.value = 'default';
+  }
+
+  @override
+  void onClose() {
+    _searchWorker?.dispose();
+    searchController.dispose();
+    super.onClose();
+  }
 
   bool isFavorite(String id) => favoriteIds.contains(id);
 
@@ -188,11 +261,24 @@ class HomeController extends GetxController {
     }
   }
 
-  void addToCart(ProductModel product) {
-    cartController.addItemAsync(product);
+  void prepareQuickAdd() {
+    quickSize.value = '42';
+    quickQuantity.value = 1;
+  }
+
+  void selectQuickSize(String size) => quickSize.value = size;
+
+  void increaseQuickQuantity() => quickQuantity.value++;
+
+  void decreaseQuickQuantity() {
+    if (quickQuantity.value > 1) quickQuantity.value--;
+  }
+
+  void addToCart(ProductModel product, {String size = '42', int quantity = 1}) {
+    cartController.addItemAsync(product, size: size, quantity: quantity);
     Get.snackbar(
       'Ditambahkan',
-      '${product.name} ditambahkan ke keranjang!',
+      '$quantity× ${product.name} (Size $size) ditambahkan ke keranjang!',
       snackPosition: SnackPosition.BOTTOM,
       backgroundColor: AppColors.success,
       colorText: Colors.white,

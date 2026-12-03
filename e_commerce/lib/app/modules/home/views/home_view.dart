@@ -7,6 +7,7 @@ import 'package:e_commerce/app/data/local/storage_service.dart';
 import 'package:e_commerce/app/modules/cart/views/components/cart_badge_button.dart';
 import 'package:e_commerce/app/routes/app_pages.dart';
 import '../controllers/home_controller.dart';
+import 'components/home_bottom_sheets.dart';
 import 'components/product_card.dart';
 import 'components/promo_banner.dart';
 import '../widgets/product_card_shimmer.dart';
@@ -141,18 +142,48 @@ class HomeView extends GetView<HomeController> {
               ),
               const SizedBox(height: 16),
 
-              // Search Bar Input
+              // Search Bar Input (Sesi 11: debounce 300ms di HomeController)
               TextField(
+                controller: controller.searchController,
+                onChanged: controller.onSearchChanged,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: 'Cari sneakers favoritmu...',
                   prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: Container(
-                    margin: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Ikon X hanya muncul saat kolom cari berisi teks
+                      Obx(
+                        () => controller.searchInput.value.isEmpty
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                tooltip: 'Hapus Pencarian',
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: controller.clearSearch,
+                              ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Material(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(8),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => showFilterSortSheet(context, controller),
+                            child: const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.tune_rounded,
+                                color: Colors.white,
+                                size: 18,
+                                semanticLabel: 'Filter & Sortir',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -264,6 +295,7 @@ class HomeView extends GetView<HomeController> {
                 }
 
                 final items = controller.filteredProducts;
+                if (items.isEmpty) return _buildSearchEmptyState(isDark);
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -285,7 +317,7 @@ class HomeView extends GetView<HomeController> {
                         imageUrl: product.imageUrl,
                         isFavorite: controller.isFavorite(product.id),
                         onTap: () => controller.openDetail(product),
-                        onAddToCart: () => controller.addToCart(product),
+                        onAddToCart: () => showSizeSelectorSheet(context, controller, product),
                         onToggleFavorite: () => controller.toggleFavorite(product.id),
                       ),
                     );
@@ -296,6 +328,48 @@ class HomeView extends GetView<HomeController> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSearchEmptyState(bool isDark) {
+    final keyword = controller.searchKeyword.value;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+      child: Column(
+        children: [
+          Icon(
+            Icons.search_off_rounded,
+            size: 72,
+            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Sepatu Tidak Ditemukan',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            keyword.isEmpty
+                ? 'Tidak ada produk di kategori ${controller.selectedCategory.value}.'
+                : 'Tidak ada sepatu yang cocok dengan "$keyword" di kategori ${controller.selectedCategory.value}. Coba kata kunci lain.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: controller.resetFilters,
+            icon: const Icon(Icons.restart_alt_rounded, size: 18),
+            label: const Text('Reset Pencarian & Filter'),
+          ),
+        ],
       ),
     );
   }

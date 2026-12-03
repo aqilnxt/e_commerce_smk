@@ -81,6 +81,29 @@ void main() {
     expect(storage.saved, isEmpty);
   });
 
+  test('selective checkout: total hanya menghitung item yang dicentang', () async {
+    final storage = MemoryCartDataSource();
+    final cart = CartController(localDataSource: storage);
+    await cart.addItemAsync(shoe, size: '41');
+    await cart.addItemAsync(shoe, quantity: 2, size: '42');
+    expect(cart.isAllSelected, isTrue);
+    expect(cart.subtotal, 3000000);
+
+    cart.toggleSelection('shoe-01_42');
+    expect(cart.isAllSelected, isFalse);
+    expect(cart.selectedItemCount, 1);
+    expect(cart.subtotal, 1000000);
+
+    cart.toggleSelectAll(false);
+    expect(cart.hasSelection, isFalse);
+    expect(cart.totalAmount, 0);
+
+    cart.toggleSelection('shoe-01_41');
+    await cart.removeSelectedAsync();
+    expect(cart.items.single.id, 'shoe-01_42');
+    expect(storage.saved.keys, ['shoe-01_42']);
+  });
+
   test('model bolak-balik lewat map', () {
     final restored = ProductModel.fromMap(shoe.toMap());
     expect(restored.price, shoe.price);

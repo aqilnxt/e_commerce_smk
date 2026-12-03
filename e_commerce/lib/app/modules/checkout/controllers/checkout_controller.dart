@@ -55,10 +55,10 @@ class CheckoutController extends GetxController {
 
   CartController get cart => Get.find<CartController>();
 
-  int get itemCount => cart.totalItemCount;
+  int get itemCount => cart.selectedItemCount;
   int get subtotal => cart.subtotal;
   int get tax => cart.tax;
-  int get courierFee => cart.items.isEmpty ? 0 : courierOptions[selectedCourierIndex.value].cost;
+  int get courierFee => !cart.hasSelection ? 0 : courierOptions[selectedCourierIndex.value].cost;
   int get promoDiscount => discountAmount.value;
   int get grandTotal {
     final total = subtotal + tax + courierFee - promoDiscount;
@@ -141,10 +141,10 @@ class CheckoutController extends GetxController {
 
   Future<void> placeOrder() async {
     if (formKey.currentState != null && !formKey.currentState!.validate()) return;
-    if (cart.items.isEmpty) {
+    if (!cart.hasSelection) {
       Get.snackbar(
-        'Keranjang Kosong',
-        'Tambahkan sepatu ke keranjang sebelum membuat pesanan.',
+        'Belum Ada Barang Dipilih',
+        'Centang minimal satu sepatu di keranjang sebelum membuat pesanan.',
         snackPosition: SnackPosition.BOTTOM,
         margin: const EdgeInsets.all(16),
       );
@@ -167,7 +167,8 @@ class CheckoutController extends GetxController {
         shippingAddress: addressController.text.trim(),
         courier: selectedCourierLabel,
         paymentMethod: selectedPaymentMethodLabel,
-        items: cart.items
+        // Sesi 11: hanya barang yang dicentang di keranjang
+        items: cart.selectedItems
             .map(
               (cartItem) => OrderItemModel(
                 productId: cartItem.product.id,
@@ -191,8 +192,8 @@ class CheckoutController extends GetxController {
       // Tulis dokumen ke root collection 'orders' dengan ID unik
       await firestore.collection('orders').doc(orderId).set(order.toMap());
 
-      // Keranjang baru dikosongkan setelah nota tersimpan, supaya barang tidak hilang saat gagal
-      await cart.clearCartAsync();
+      // Hanya barang yang dicentang yang dihapus, setelah nota tersimpan supaya tidak hilang saat gagal
+      await cart.removeSelectedAsync();
 
       Get.snackbar(
         'Pesanan Berhasil Disimpan 🎉',

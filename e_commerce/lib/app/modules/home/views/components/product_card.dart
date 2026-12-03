@@ -57,9 +57,7 @@ class ProductCard extends StatelessWidget {
                       ),
                       loadingBuilder: (context, child, loadingProgress) {
                         if (loadingProgress == null) return child;
-                        return const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        );
+                        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
                       },
                     ),
                   ),
@@ -143,7 +141,9 @@ class ProductCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.lightTextSecondary,
                               ),
                             ),
                           ],
@@ -178,7 +178,8 @@ class ProductCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Icon(
-                              Icons.add_shopping_cart_rounded,
+                              Icons.add_rounded,
+                              semanticLabel: 'Pilih ukuran & tambah ke keranjang',
                               size: 16,
                               color: Colors.white,
                             ),

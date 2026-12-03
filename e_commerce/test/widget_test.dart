@@ -9,6 +9,7 @@ import 'package:e_commerce/app/core/services/auth_service.dart';
 import 'package:e_commerce/app/data/local/cart_local_datasource.dart';
 import 'package:e_commerce/app/data/models/product_model.dart';
 import 'package:e_commerce/app/data/repository/product_repository.dart';
+import 'package:e_commerce/app/modules/home/controllers/home_controller.dart';
 import 'package:e_commerce/app/routes/app_pages.dart';
 
 import 'cart_controller_test.dart' show MemoryCartDataSource;
@@ -82,7 +83,17 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.add_shopping_cart_rounded));
+    // Sesi 11: tombol (+) di kartu membuka pemilih ukuran
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih Ukuran'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, '44'));
+    await tester.pump();
+    expect(find.textContaining('Rp 2.499.000'), findsWidgets);
+    // Kembali ke 42 supaya tergabung dengan item dari halaman detail di bawah
+    await tester.tap(find.widgetWithText(ChoiceChip, '42'));
+    await tester.pump();
+    await tester.tap(find.textContaining('Tambah ke Keranjang •'));
     await settle(tester);
     expect(find.text('1'), findsOneWidget);
 
@@ -127,6 +138,57 @@ void main() {
     await settle(tester);
     expect(find.text('Belum Ada Sepatu Favorit'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
+
+    FlutterError.onError = reportError;
+  });
+
+  testWidgets('pencarian debounce 300ms, tombol X, sortir, dan reset filter', (tester) async {
+    await useRepository(const Failure('offline'));
+    tester.view.physicalSize = const Size(2700, 6000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final reportError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exception is! NetworkImageLoadException) reportError!(details);
+    };
+
+    await tester.pumpWidget(
+      GetMaterialApp(initialRoute: AppPages.INITIAL, getPages: AppPages.routes),
+    );
+    await settle(tester);
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'jordan');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('6 Produk'), findsOneWidget); // belum lewat 300ms
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('1 Produk'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pump();
+    expect(find.text('6 Produk'), findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'sandal kulit');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Sepatu Tidak Ditemukan'), findsOneWidget);
+    await tester.tap(find.text('Reset Pencarian & Filter'));
+    await tester.pump();
+    expect(find.text('6 Produk'), findsOneWidget);
+
+    final home = Get.find<HomeController>();
+    home.changeSort('price_asc');
+    expect(home.filteredProducts.first.price, 999000);
+    home.changeSort('rating');
+    expect(home.filteredProducts.first.rating, 4.9);
+
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Filter & Sortir'), findsOneWidget);
+    await tester.tap(find.text('Harga Tertinggi'));
+    await tester.pump();
+    expect(home.filteredProducts.first.price, 2899000);
 
     FlutterError.onError = reportError;
   });
