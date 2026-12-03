@@ -29,6 +29,13 @@
             {
               "client_id": "681638058129-pnhbqnsvaibuvhmhjs8qcn6soqmkhpo3.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "681638058129-a1fd7gj8vsj2un5dmrff0l95a5m77gip.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.ecommerce.eCommerce"
+              }
             }
           ]
         }

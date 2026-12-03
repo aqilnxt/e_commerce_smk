@@ -1,7 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:e_commerce/app/core/theme/app_colors.dart';
+import 'package:e_commerce/app/data/models/order_model.dart';
 import 'package:e_commerce/app/modules/cart/controllers/cart_controller.dart';
 import 'package:e_commerce/app/routes/app_pages.dart';
 
@@ -41,6 +44,14 @@ class CheckoutController extends GetxController {
       cost: 35000,
     ),
   ];
+
+  static const List<String> paymentMethodLabels = [
+    'COD (Bayar di Tempat)',
+    'Transfer Bank (BCA / Mandiri)',
+  ];
+
+  String get selectedCourierLabel => courierOptions[selectedCourierIndex.value].name;
+  String get selectedPaymentMethodLabel => paymentMethodLabels[selectedPaymentMethod.value];
 
   CartController get cart => Get.find<CartController>();
 
@@ -141,23 +152,73 @@ class CheckoutController extends GetxController {
     }
 
     isLoading.value = true;
-    // Simulasi proses pembayaran, pesanan disimpan ke Firestore di Sesi 10
-    await Future.delayed(const Duration(milliseconds: 1200));
-    await cart.clearCartAsync();
-    isLoading.value = false;
+    try {
+      // Simpan data transaksi pesanan ke Cloud Firestore
+      final firestore = FirebaseFirestore.instance;
+      final orderId = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
+      final currentUser = FirebaseAuth.instance.currentUser;
 
-    Get.defaultDialog(
-      title: 'Pesanan Berhasil! 🎉',
-      titleStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-      middleText: 'Terima kasih! Pesanan sneakers impianmu sedang diproses.',
-      textConfirm: 'Lihat Riwayat Pesanan',
-      confirmTextColor: Colors.white,
-      buttonColor: AppColors.primary,
-      barrierDismissible: false,
-      onConfirm: () {
-        Get.back();
-        Get.offAllNamed(Routes.ORDERS);
-      },
-    );
+      final order = OrderModel(
+        id: orderId,
+        userId: currentUser?.uid ?? 'guest-user',
+        userEmail: currentUser?.email ?? 'guest@kicksstore.com',
+        recipientName: nameController.text.trim(),
+        recipientPhone: phoneController.text.trim(),
+        shippingAddress: addressController.text.trim(),
+        courier: selectedCourierLabel,
+        paymentMethod: selectedPaymentMethodLabel,
+        items: cart.items
+            .map(
+              (cartItem) => OrderItemModel(
+                productId: cartItem.product.id,
+                name: cartItem.product.name,
+                imageUrl: cartItem.product.imageUrl,
+                size: cartItem.selectedSize,
+                price: cartItem.product.price,
+                quantity: cartItem.quantity,
+              ),
+            )
+            .toList(),
+        subtotal: subtotal,
+        tax: tax,
+        courierFee: courierFee,
+        discount: promoDiscount,
+        grandTotal: grandTotal,
+        status: 'Selesai',
+        createdAt: DateTime.now(),
+      );
+
+      // Tulis dokumen ke root collection 'orders' dengan ID unik
+      await firestore.collection('orders').doc(orderId).set(order.toMap());
+
+      // Keranjang baru dikosongkan setelah nota tersimpan, supaya barang tidak hilang saat gagal
+      await cart.clearCartAsync();
+
+      Get.snackbar(
+        'Pesanan Berhasil Disimpan 🎉',
+        'Nota $orderId sudah tercatat di Cloud Firestore.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.success,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 12,
+        duration: const Duration(seconds: 3),
+      );
+      Get.offNamed(Routes.ORDERS);
+    } catch (e) {
+      Get.snackbar(
+        'Gagal Menyimpan Pesanan',
+        e is FirebaseException && e.code == 'permission-denied'
+            ? 'Akses Firestore ditolak. Cek tab Rules di Firebase Console.'
+            : 'Periksa koneksi internetmu lalu coba lagi.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 12,
+      );
+    } finally {
+      isLoading.value = false;
+    }
   }
 }
